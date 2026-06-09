@@ -104,8 +104,8 @@ export const taskStorage = {
     if (index === -1) return null;
     
     data.tasks[index] = {
-      ...updates,
       ...data.tasks[index],
+      ...updates,
       updatedAt: new Date().toISOString(),
     };
     storage.saveData(data);

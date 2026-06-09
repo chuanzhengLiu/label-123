@@ -1,19 +1,23 @@
-import { useState, useEffect } from 'react';
-import { Plus, LayoutDashboard, Clock, BarChart3, X, Keyboard } from 'lucide-react';
-import type { Task } from './types';
+import { useState, useEffect, useMemo } from 'react';
+import { LayoutDashboard, Clock, BarChart3, X, Keyboard } from 'lucide-react';
 import TaskList from './components/TaskList';
 import TaskForm from './components/TaskForm';
 import PomodoroTimer from './components/PomodoroTimer';
 import Statistics from './components/Statistics';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useAppState } from './hooks/useAppState';
 
 type Tab = 'tasks' | 'pomodoro' | 'statistics';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('tasks');
   const [showTaskForm, setShowTaskForm] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<Task | undefined>();
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const { tasks, selectedTaskId, selectTask } = useAppState();
+
+  const selectedTask = useMemo(() => {
+    return tasks.find(t => t.id === selectedTaskId);
+  }, [tasks, selectedTaskId]);
 
   const handleCreateTask = () => {
     setShowTaskForm(true);
@@ -139,7 +143,10 @@ export default function App() {
 
         <div className="animate-fade-in">
           {activeTab === 'tasks' && (
-            <TaskList />
+            <TaskList onTaskSelect={(task) => {
+              selectTask(task.id);
+              setActiveTab('pomodoro');
+            }} />
           )}
           {activeTab === 'pomodoro' && (
             <PomodoroTimer selectedTask={selectedTask} />
@@ -153,7 +160,6 @@ export default function App() {
           onClose={() => setShowTaskForm(false)}
           onSave={() => {
             setShowTaskForm(false);
-            window.location.reload();
           }}
         />
       )}

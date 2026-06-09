@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Task, TaskPriority, TaskCategory } from '../types';
-import { taskStorage } from '../utils/storage';
 import { X, Calendar, Tag, Flag } from 'lucide-react';
+import { useAppState } from '../hooks/useAppState';
 
 interface TaskFormProps {
   task?: Task;
@@ -24,6 +24,7 @@ const categories: { value: TaskCategory; label: string; icon: string }[] = [
 ];
 
 export default function TaskForm({ task, onClose, onSave }: TaskFormProps) {
+  const { createTask, updateTask } = useAppState();
   const today = new Date().toISOString().split('T')[0];
   const [title, setTitle] = useState(task?.title || '');
   const [description, setDescription] = useState(task?.description || '');
@@ -36,7 +37,7 @@ export default function TaskForm({ task, onClose, onSave }: TaskFormProps) {
     if (!title.trim()) return;
 
     if (task) {
-      taskStorage.update(task.id, {
+      updateTask(task.id, {
         title: title.trim(),
         description: description.trim(),
         priority,
@@ -44,7 +45,7 @@ export default function TaskForm({ task, onClose, onSave }: TaskFormProps) {
         dueDate: dueDate || undefined,
       });
     } else {
-      taskStorage.create({
+      createTask({
         title: title.trim(),
         description: description.trim(),
         priority,
