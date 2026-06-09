@@ -22,23 +22,60 @@ const createDefaultData = (): AppData => ({
   settings: defaultSettings,
 });
 
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+// 快照缓存：保证 useSyncExternalStore 在数据未变时返回同一引用
+let cachedSnapshot: AppData | null = null;
+
+const invalidateSnapshot = () => {
+  cachedSnapshot = null;
+};
+
+const notify = () => {
+  invalidateSnapshot();
+  listeners.forEach((listener) => listener());
+};
+
+export const subscribeStorage = (listener: Listener): (() => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+// 跨标签页同步：监听 storage 事件
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) notify();
+  });
+}
+
 export const storage = {
   getData: (): AppData => {
+    if (cachedSnapshot) return cachedSnapshot;
     try {
       const data = localStorage.getItem(STORAGE_KEY);
-      if (!data) return createDefaultData();
-      
+      if (!data) {
+        cachedSnapshot = createDefaultData();
+        return cachedSnapshot;
+      }
+
       const parsed = JSON.parse(data) as AppData;
-      return migrateData(parsed);
+      cachedSnapshot = migrateData(parsed);
+      return cachedSnapshot;
     } catch (error) {
       console.error('Failed to load data:', error);
-      return createDefaultData();
+      cachedSnapshot = createDefaultData();
+      return cachedSnapshot;
     }
   },
 
   saveData: (data: AppData): void => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      cachedSnapshot = data;
+      listeners.forEach((listener) => listener());
     } catch (error) {
       console.error('Failed to save data:', error);
     }
@@ -63,6 +100,7 @@ export const storage = {
 
   clearData: (): void => {
     localStorage.removeItem(STORAGE_KEY);
+    notify();
   },
 };
 
@@ -93,8 +131,7 @@ export const taskStorage = {
       updatedAt: new Date().toISOString(),
       pomodoroCount: 0,
     };
-    data.tasks.push(newTask);
-    storage.saveData(data);
+    storage.saveData({ ...data, tasks: [...data.tasks, newTask] });
     return newTask;
   },
 
@@ -102,25 +139,24 @@ export const taskStorage = {
     const data = storage.getData();
     const index = data.tasks.findIndex(t => t.id === id);
     if (index === -1) return null;
-    
-    data.tasks[index] = {
-      ...updates,
+
+    const updatedTask: Task = {
       ...data.tasks[index],
+      ...updates,
       updatedAt: new Date().toISOString(),
     };
-    storage.saveData(data);
-    return data.tasks[index];
+    const newTasks = [...data.tasks];
+    newTasks[index] = updatedTask;
+    storage.saveData({ ...data, tasks: newTasks });
+    return updatedTask;
   },
 
   delete: (id: string): boolean => {
     const data = storage.getData();
-    const initialLength = data.tasks.length;
-    data.tasks = data.tasks.filter(t => t.id !== id);
-    if (data.tasks.length !== initialLength) {
-      storage.saveData(data);
-      return true;
-    }
-    return false;
+    const newTasks = data.tasks.filter(t => t.id !== id);
+    if (newTasks.length === data.tasks.length) return false;
+    storage.saveData({ ...data, tasks: newTasks });
+    return true;
   },
 
   toggleComplete: (id: string): Task | null => {
@@ -154,8 +190,10 @@ export const pomodoroStorage = {
       startTime: now,
       endTime: now,
     };
-    data.pomodoroSessions.push(newSession);
-    storage.saveData(data);
+    storage.saveData({
+      ...data,
+      pomodoroSessions: [...data.pomodoroSessions, newSession],
+    });
     return newSession;
   },
 
@@ -163,24 +201,23 @@ export const pomodoroStorage = {
     const data = storage.getData();
     const index = data.pomodoroSessions.findIndex(s => s.id === id);
     if (index === -1) return null;
-    
-    data.pomodoroSessions[index] = {
+
+    const updated: PomodoroSession = {
       ...data.pomodoroSessions[index],
       ...updates,
     };
-    storage.saveData(data);
-    return data.pomodoroSessions[index];
+    const newSessions = [...data.pomodoroSessions];
+    newSessions[index] = updated;
+    storage.saveData({ ...data, pomodoroSessions: newSessions });
+    return updated;
   },
 
   delete: (id: string): boolean => {
     const data = storage.getData();
-    const initialLength = data.pomodoroSessions.length;
-    data.pomodoroSessions = data.pomodoroSessions.filter(s => s.id !== id);
-    if (data.pomodoroSessions.length !== initialLength) {
-      storage.saveData(data);
-      return true;
-    }
-    return false;
+    const newSessions = data.pomodoroSessions.filter(s => s.id !== id);
+    if (newSessions.length === data.pomodoroSessions.length) return false;
+    storage.saveData({ ...data, pomodoroSessions: newSessions });
+    return true;
   },
 };
 
@@ -191,8 +228,8 @@ export const settingsStorage = {
 
   update: (updates: Partial<AppSettings>): AppSettings => {
     const data = storage.getData();
-    data.settings = { ...data.settings, ...updates };
-    storage.saveData(data);
-    return data.settings;
+    const newSettings = { ...data.settings, ...updates };
+    storage.saveData({ ...data, settings: newSettings });
+    return newSettings;
   },
 };

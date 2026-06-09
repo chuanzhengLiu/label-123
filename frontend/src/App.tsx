@@ -19,6 +19,11 @@ export default function App() {
     setShowTaskForm(true);
   };
 
+  const handleTaskSelect = (task: Task) => {
+    setSelectedTask(task);
+    setActiveTab('pomodoro');
+  };
+
   useKeyboardShortcuts([
     { key: 'n', ctrlKey: true, action: handleCreateTask, description: '新建任务' },
     { key: '?', action: () => setShowShortcuts(!showShortcuts), description: '显示快捷键' },
@@ -139,7 +144,7 @@ export default function App() {
 
         <div className="animate-fade-in">
           {activeTab === 'tasks' && (
-            <TaskList />
+            <TaskList onTaskSelect={handleTaskSelect} />
           )}
           {activeTab === 'pomodoro' && (
             <PomodoroTimer selectedTask={selectedTask} />
@@ -153,7 +158,6 @@ export default function App() {
           onClose={() => setShowTaskForm(false)}
           onSave={() => {
             setShowTaskForm(false);
-            window.location.reload();
           }}
         />
       )}

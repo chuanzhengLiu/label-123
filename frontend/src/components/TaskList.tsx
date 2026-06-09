@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Task, TaskPriority, TaskCategory } from '../types';
 import { Check, Trash2, Edit2, Clock, Play, Search, Filter, Plus } from 'lucide-react';
 import { taskStorage } from '../utils/storage';
+import { useTasks } from '../hooks/useStorage';
 import TaskForm from './TaskForm';
 
 interface TaskListProps {
@@ -23,7 +24,7 @@ const categoryIcons: Record<TaskCategory, string> = {
 };
 
 export default function TaskList({ onTaskSelect }: TaskListProps) {
-  const [tasks, setTasks] = useState<Task[]>(taskStorage.getAll());
+  const tasks = useTasks();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState<TaskCategory | 'all'>('all');
   const [filterPriority, setFilterPriority] = useState<TaskPriority | 'all'>('all');
@@ -32,17 +33,13 @@ export default function TaskList({ onTaskSelect }: TaskListProps) {
   const [showNewTaskForm, setShowNewTaskForm] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
-  const refreshTasks = () => setTasks(taskStorage.getAll());
-
   const handleToggleComplete = (id: string) => {
     taskStorage.toggleComplete(id);
-    refreshTasks();
   };
 
   const handleDelete = (id: string) => {
     if (confirm('确定要删除这个任务吗？')) {
       taskStorage.delete(id);
-      refreshTasks();
     }
   };
 
@@ -261,7 +258,6 @@ export default function TaskList({ onTaskSelect }: TaskListProps) {
           onClose={() => setEditingTask(null)}
           onSave={() => {
             setEditingTask(null);
-            refreshTasks();
           }}
         />
       )}
@@ -271,7 +267,6 @@ export default function TaskList({ onTaskSelect }: TaskListProps) {
           onClose={() => setShowNewTaskForm(false)}
           onSave={() => {
             setShowNewTaskForm(false);
-            refreshTasks();
           }}
         />
       )}
