@@ -117,7 +117,7 @@ export default function PomodoroTimer({ selectedTask }: PomodoroTimerProps) {
 
   const handleReset = () => {
     setIsRunning(false);
-    setTimeLeft(mode === 'work' ? workDuration * 60 : breakDuration * 60);
+    setTimeLeft(mode === 'work' ? getWorkDuration() * 60 : getBreakDuration() * 60);
   };
 
   const handleModeChange = (newMode: TimerMode) => {
