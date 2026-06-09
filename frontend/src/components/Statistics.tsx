@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
 import { Calendar, Clock, CheckCircle, TrendingUp } from 'lucide-react';
-import { taskStorage, pomodoroStorage } from '../utils/storage';
-import type { TaskCategory, TaskPriority } from '../types';
+import { TASKS_KEY, SESSIONS_KEY } from '../utils/storage';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import type { Task, TaskCategory, TaskPriority, PomodoroSession } from '../types';
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, subDays } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 
@@ -22,8 +23,8 @@ const priorityColors: Record<TaskPriority, string> = {
 
 export default function Statistics() {
   const [timeRange, setTimeRange] = useState<'week' | 'month'>('week');
-  const tasks = taskStorage.getAll();
-  const sessions = pomodoroStorage.getAll();
+  const [tasks] = useLocalStorage<Task[]>(TASKS_KEY, []);
+  const [sessions] = useLocalStorage<PomodoroSession[]>(SESSIONS_KEY, []);
 
   const stats = useMemo(() => {
     const totalTasks = tasks.length;

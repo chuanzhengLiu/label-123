@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Task, TaskPriority, TaskCategory } from '../types';
-import { taskStorage } from '../utils/storage';
+import { TASKS_KEY } from '../utils/storage';
+import { useLocalStorage } from '../hooks/useLocalStorage';
 import { X, Calendar, Tag, Flag } from 'lucide-react';
 
 interface TaskFormProps {
@@ -25,6 +26,7 @@ const categories: { value: TaskCategory; label: string; icon: string }[] = [
 
 export default function TaskForm({ task, onClose, onSave }: TaskFormProps) {
   const today = new Date().toISOString().split('T')[0];
+  const [, setTasks] = useLocalStorage<Task[]>(TASKS_KEY, []);
   const [title, setTitle] = useState(task?.title || '');
   const [description, setDescription] = useState(task?.description || '');
   const [priority, setPriority] = useState<TaskPriority>(task?.priority || 'medium');
@@ -36,23 +38,33 @@ export default function TaskForm({ task, onClose, onSave }: TaskFormProps) {
     if (!title.trim()) return;
 
     if (task) {
-      taskStorage.update(task.id, {
-        title: title.trim(),
-        description: description.trim(),
-        priority,
-        category,
-        dueDate: dueDate || undefined,
-      });
+      setTasks(prev => prev.map(t =>
+        t.id === task.id
+          ? {
+              ...t,
+              title: title.trim(),
+              description: description.trim(),
+              priority,
+              category,
+              dueDate: dueDate || undefined,
+              updatedAt: new Date().toISOString(),
+            }
+          : t
+      ));
     } else {
-      taskStorage.create({
+      const newTask: Task = {
+        id: crypto.randomUUID(),
         title: title.trim(),
         description: description.trim(),
         priority,
         category,
         completed: false,
         dueDate: dueDate || undefined,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
         pomodoroCount: 0,
-      });
+      };
+      setTasks(prev => [...prev, newTask]);
     }
     onSave();
   };
