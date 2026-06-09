@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, LayoutDashboard, Clock, BarChart3, X, Keyboard } from 'lucide-react';
+import { LayoutDashboard, Clock, BarChart3, X, Keyboard } from 'lucide-react';
 import type { Task } from './types';
 import TaskList from './components/TaskList';
 import TaskForm from './components/TaskForm';
@@ -139,7 +139,10 @@ export default function App() {
 
         <div className="animate-fade-in">
           {activeTab === 'tasks' && (
-            <TaskList />
+            <TaskList onTaskSelect={(task) => {
+              setSelectedTask(task);
+              setActiveTab('pomodoro');
+            }} />
           )}
           {activeTab === 'pomodoro' && (
             <PomodoroTimer selectedTask={selectedTask} />
