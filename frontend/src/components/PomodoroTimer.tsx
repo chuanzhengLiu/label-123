@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Play, Pause, RotateCcw, Settings, Coffee, Zap } from 'lucide-react';
 import type { Task } from '../types';
-import { taskStorage, pomodoroStorage, settingsStorage } from '../utils/storage';
+import { useAppState } from '../hooks/useAppState';
 
 interface PomodoroTimerProps {
   selectedTask?: Task;
@@ -10,24 +10,20 @@ interface PomodoroTimerProps {
 type TimerMode = 'work' | 'break';
 
 export default function PomodoroTimer({ selectedTask }: PomodoroTimerProps) {
+  const { pomodoroSessions, settings, incrementPomodoro, createPomodoroSession, updateSettings } = useAppState();
   const [mode, setMode] = useState<TimerMode>('work');
-  const [timeLeft, setTimeLeft] = useState(25 * 60);
+  const [timeLeft, setTimeLeft] = useState(settings.pomodoro.workDuration * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [workDuration, setWorkDuration] = useState<number | string>(25);
-  const [breakDuration, setBreakDuration] = useState<number | string>(5);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [totalSessions, setTotalSessions] = useState(0);
+  const [workDuration, setWorkDuration] = useState<number | string>(settings.pomodoro.workDuration);
+  const [breakDuration, setBreakDuration] = useState<number | string>(settings.pomodoro.breakDuration);
+  const [soundEnabled, setSoundEnabled] = useState(settings.pomodoro.soundEnabled);
 
   const intervalRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    const settings = settingsStorage.get().pomodoro;
-    setWorkDuration(settings.workDuration);
-    setBreakDuration(settings.breakDuration);
-    setSoundEnabled(settings.soundEnabled);
-    setTimeLeft(settings.workDuration * 60);
-  }, []);
+  const totalSessions = useMemo(() => {
+    return pomodoroSessions.filter(s => s.type === 'work').length;
+  }, [pomodoroSessions]);
 
   const getWorkDuration = () => typeof workDuration === 'number' ? workDuration : parseInt(workDuration) || 25;
   const getBreakDuration = () => typeof breakDuration === 'number' ? breakDuration : parseInt(breakDuration) || 5;
@@ -56,23 +52,17 @@ export default function PomodoroTimer({ selectedTask }: PomodoroTimerProps) {
     };
   }, [isRunning]);
 
-  useEffect(() => {
-    const sessions = pomodoroStorage.getAll();
-    setTotalSessions(sessions.filter(s => s.type === 'work').length);
-  }, []);
-
   const handleTimerComplete = () => {
     setIsRunning(false);
     playNotificationSound();
 
     if (mode === 'work' && selectedTask) {
-      taskStorage.incrementPomodoro(selectedTask.id);
-      pomodoroStorage.create({
+      incrementPomodoro(selectedTask.id);
+      createPomodoroSession({
         taskId: selectedTask.id,
         duration: getWorkDuration() * 60,
         type: 'work',
       });
-      setTotalSessions(prev => prev + 1);
     }
 
     if (mode === 'work') {
@@ -117,7 +107,7 @@ export default function PomodoroTimer({ selectedTask }: PomodoroTimerProps) {
 
   const handleReset = () => {
     setIsRunning(false);
-    setTimeLeft(mode === 'work' ? workDuration * 60 : breakDuration * 60);
+    setTimeLeft(mode === 'work' ? getWorkDuration() * 60 : getBreakDuration() * 60);
   };
 
   const handleModeChange = (newMode: TimerMode) => {
@@ -127,7 +117,7 @@ export default function PomodoroTimer({ selectedTask }: PomodoroTimerProps) {
   };
 
   const handleSaveSettings = () => {
-    settingsStorage.update({
+    updateSettings({
       pomodoro: {
         workDuration: getWorkDuration(),
         breakDuration: getBreakDuration(),
